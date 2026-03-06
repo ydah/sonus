@@ -34,6 +34,18 @@ RSpec.describe "Sonus features" do
     expect(loudness[:total]).to be_within(1e-9).of(loudness[:specific].sum)
   end
 
+  it "supports configurable bark bands" do
+    result = Sonus.extract(
+      sine_440,
+      :loudness,
+      buffer_size: size,
+      sample_rate: sample_rate,
+      number_of_bark_bands: 12
+    )
+
+    expect(result[:loudness][:specific].length).to eq(12)
+  end
+
   it "returns requested number of MFCC coefficients" do
     result = Sonus.extract(
       sine_440,
@@ -44,6 +56,18 @@ RSpec.describe "Sonus features" do
     )
 
     expect(result[:mfcc].length).to eq(20)
+  end
+
+  it "returns mel bands" do
+    result = Sonus.extract(sine_440, :mel_bands, buffer_size: size, sample_rate: sample_rate)
+    expect(result[:mel_bands].length).to eq(Sonus::DEFAULT_MEL_FILTERS)
+  end
+
+  it "returns raw buffer and complex spectrum" do
+    result = Sonus.extract(sine_440, %i[buffer complex_spectrum], buffer_size: size, sample_rate: sample_rate)
+    expect(result[:buffer].length).to eq(size)
+    expect(result[:complex_spectrum].length).to eq(size)
+    expect(result[:complex_spectrum].first).to be_a(Complex)
   end
 
   it "normalizes chroma" do

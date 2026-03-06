@@ -69,13 +69,21 @@ RSpec.describe Sonus::Analyzer do
 
   describe "#analyze" do
     it "analyzes a single in-memory buffer" do
-      analyzer = described_class.new(buffer_size: 8, sample_rate: 44_100, features: %i[rms energy])
+      analyzer = described_class.new(
+        buffer_size: 8,
+        sample_rate: 44_100,
+        features: %i[rms energy mel_bands],
+        mel_bands: 8,
+        chroma_bands: 6,
+        number_of_bark_bands: 12
+      )
       signal = [1.0] * 8
 
       result = analyzer.analyze(signal)
 
       expect(result[:rms]).to eq(1.0)
       expect(result[:energy]).to eq(8.0)
+      expect(result[:mel_bands].length).to eq(8)
     end
   end
 end

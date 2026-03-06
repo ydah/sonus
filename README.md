@@ -74,8 +74,11 @@ reader.close
 - `:rms`
 - `:zcr`
 - `:energy`
+- `:buffer`
+- `:complex_spectrum`
 - `:amplitude_spectrum`
 - `:power_spectrum`
+- `:mel_bands`
 - `:spectral_centroid`
 - `:spectral_flatness`
 - `:spectral_flux`
@@ -112,6 +115,9 @@ Sonus follows Meyda-style defaults:
 - `buffer_size = 512`
 - `sample_rate = 44_100`
 - `windowing_function = :hanning`
+- `number_of_mel_filters = 26` (`mel_bands:` alias available)
+- `number_of_chroma_bands = 12` (`chroma_bands:` alias available)
+- `number_of_bark_bands = 24`
 
 ## Contributing
 
