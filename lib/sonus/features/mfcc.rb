@@ -3,30 +3,15 @@
 module Sonus
   module Features
     class MFCC < Base
-      EPSILON = 1e-12
-
-      feature :mfcc, dependencies: [:power_spectrum]
+      feature :mfcc, dependencies: [:mel_bands]
 
       def self.extract(context)
-        powers = context[:cache].fetch(:power_spectrum)
-        return [] if powers.empty?
+        mel_bands = context[:cache].fetch(:mel_bands)
+        return [] if mel_bands.empty?
 
-        fft_size = [(powers.length - 1) * 2, 1].max
-        mel_filters = Sonus::DSP::MelFilterBank.create(
-          num_filters: context.fetch(:number_of_mel_filters, Sonus::DEFAULT_MEL_FILTERS),
-          fft_size: fft_size,
-          sample_rate: context.fetch(:sample_rate)
-        )
-
-        log_energies = mel_filters.map do |filter|
-          energy = powers.each_with_index.sum do |power, index|
-            power * (filter[index] || 0.0)
-          end
-          Math.log([energy, EPSILON].max)
-        end
-
-        coefficient_count = Integer(context.fetch(:number_of_mfcc_coefficients, Sonus::DEFAULT_MFCC_COEFFICIENTS))
-        dct(log_energies, coefficient_count)
+        requested = Integer(context.fetch(:number_of_mfcc_coefficients, Sonus::DEFAULT_MFCC_COEFFICIENTS))
+        coefficient_count = [[requested, 1].max, 40].min
+        dct(mel_bands, coefficient_count)
       end
 
       def self.dct(values, coefficient_count)

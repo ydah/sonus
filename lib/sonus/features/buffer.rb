@@ -3,7 +3,7 @@
 module Sonus
   module Features
     class Buffer < Base
-      feature :buffer, public_feature: false
+      feature :buffer
 
       def self.extract(context)
         context.fetch(:buffer)

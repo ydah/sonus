@@ -3,7 +3,7 @@
 module Sonus
   module Features
     class ComplexSpectrum < Base
-      feature :complex_spectrum, dependencies: [:windowed_signal], public_feature: false
+      feature :complex_spectrum, dependencies: [:windowed_signal]
 
       def self.extract(context)
         Sonus::DSP::FFT.fft(context[:cache].fetch(:windowed_signal))

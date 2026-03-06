@@ -10,7 +10,8 @@ module Sonus
         total = loudness.fetch(:total)
         return 0.0 if total.zero?
 
-        1.0 - (loudness.fetch(:specific).max / total)
+        spread = (total - loudness.fetch(:specific).max) / total
+        spread * spread
       end
     end
   end

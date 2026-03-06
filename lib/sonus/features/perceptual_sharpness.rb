@@ -11,19 +11,16 @@ module Sonus
         total = loudness.fetch(:total)
         return 0.0 if total.zero?
 
-        weighted_sum = specific.each_with_index.sum do |value, index|
-          value * sharpness_weight(index) * (index + 1)
+        output = specific.each_index.sum do |index|
+          if index < 15
+            (index + 1) * (specific[index + 1] || 0.0)
+          else
+            0.066 * Math.exp(0.171 * (index + 1))
+          end
         end
 
-        weighted_sum / (total * specific.length)
+        output * (0.11 / total)
       end
-
-      def self.sharpness_weight(index)
-        return 1.0 if index < 15
-
-        0.066 * Math.exp(0.171 * (index - 15))
-      end
-      private_class_method :sharpness_weight
     end
   end
 end
