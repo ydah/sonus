@@ -1,39 +1,122 @@
 # Sonus
 
-TODO: Delete this and the text below, and describe your gem
-
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/sonus`. To experiment with that code, run `bin/console` for an interactive prompt.
+Sonus is a Ruby audio feature extraction library inspired by Meyda.
+It provides time-domain, spectral, and perceptual features with a pure Ruby implementation and an optional FFTW backend.
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
-
 ```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+gem install sonus
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+Or add it to your Gemfile:
 
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "sonus"
 ```
 
-## Usage
+## Optional FFTW acceleration
 
-TODO: Write usage instructions here
+Install FFTW and `ffi` if you want native acceleration.
+
+```bash
+# macOS
+brew install fftw
+bundle add ffi
+
+# Debian / Ubuntu
+sudo apt-get install libfftw3-dev
+bundle add ffi
+```
+
+Sonus automatically falls back to pure Ruby FFT when FFTW is unavailable.
+
+## Quick start
+
+### Single-frame extraction
+
+```ruby
+require "sonus"
+
+signal = Array.new(512) { |i| Math.sin((2.0 * Math::PI * 440.0 * i) / 44_100.0) }
+
+features = Sonus.extract(signal, [:rms, :spectral_centroid, :mfcc])
+# => { rms: 0.70..., spectral_centroid: 4xx.x, mfcc: [...] }
+```
+
+### Analyze WAV file frame by frame
+
+```ruby
+analyzer = Sonus::Analyzer.new(
+  buffer_size: 1024,
+  hop_size: 512,
+  sample_rate: 44_100,
+  features: [:rms, :spectral_flux, :mfcc]
+)
+
+analyzer.each_frame("audio.wav") do |frame_features|
+  puts frame_features[:rms]
+end
+```
+
+### Read WAV samples directly
+
+```ruby
+reader = Sonus::WAV::Reader.new("audio.wav")
+puts reader.sample_rate
+puts reader.duration
+samples = reader.frames
+reader.close
+```
+
+## Available features
+
+- `:rms`
+- `:zcr`
+- `:energy`
+- `:amplitude_spectrum`
+- `:power_spectrum`
+- `:spectral_centroid`
+- `:spectral_flatness`
+- `:spectral_flux`
+- `:spectral_slope`
+- `:spectral_rolloff`
+- `:spectral_spread`
+- `:spectral_skewness`
+- `:spectral_kurtosis`
+- `:spectral_crest`
+- `:chroma`
+- `:loudness`
+- `:perceptual_spread`
+- `:perceptual_sharpness`
+- `:mfcc`
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```bash
+bundle install
+bundle exec rspec
+bundle exec rake
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+Benchmarks:
+
+```bash
+bundle exec ruby benchmark/extract_all_features.rb
+```
+
+## Meyda compatibility
+
+Sonus follows Meyda-style defaults:
+
+- `buffer_size = 512`
+- `sample_rate = 44_100`
+- `windowing_function = :hanning`
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/sonus.
+Pull requests and issue reports are welcome.
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+MIT License.
