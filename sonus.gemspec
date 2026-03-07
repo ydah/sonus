@@ -30,6 +30,8 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |path| File.basename(path) }
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "fftw3-ruby", "~> 0.1.0"
+
   spec.add_development_dependency "benchmark-ips", "~> 2.12"
   spec.add_development_dependency "rake", "~> 13.0"
   spec.add_development_dependency "rspec", "~> 3.0"

@@ -27,20 +27,16 @@ gem "sonus"
 
 ### Optional FFTW acceleration
 
-Sonus auto-detects FFTW when both the native FFTW library and the `ffi` gem are available.
-Otherwise it falls back to the pure Ruby backend.
+Sonus auto-detects FFTW when the native FFTW shared library is available.
+The `fftw3-ruby` gem is installed as a Sonus dependency, and Sonus falls back to the pure Ruby backend when FFTW is not present on the system.
 
 ```bash
 # macOS
 brew install fftw
-gem install ffi
 
 # Debian / Ubuntu
 sudo apt-get install libfftw3-dev
-gem install ffi
 ```
-
-If you use Bundler, add `gem "ffi"` to the same Gemfile as `gem "sonus"`.
 
 You can inspect or force the backend at runtime:
 
