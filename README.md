@@ -55,6 +55,13 @@ Sonus::DSP::FFT.backend = :ruby
 
 ## Usage
 
+Runnable scripts are available in `examples/`:
+
+- `examples/extract_basic.rb`
+- `examples/extract_spectral_flux.rb`
+- `examples/analyze_wav.rb`
+- `examples/read_wav.rb`
+
 ### `Sonus.extract`
 
 Use `Sonus.extract` for a single analysis frame.
