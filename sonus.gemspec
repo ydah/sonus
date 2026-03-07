@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Yudai Takada"]
   spec.email = ["t.yudai92@gmail.com"]
 
-  spec.summary = "Audio feature extraction library for Ruby inspired by Meyda"
+  spec.summary = "Audio feature extraction library for Ruby"
   spec.description = "Sonus extracts time-domain, spectral, and perceptual audio features in pure Ruby with optional FFTW acceleration."
   spec.homepage = "https://github.com/ydah/sonus"
   spec.license = "MIT"

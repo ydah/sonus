@@ -1,6 +1,6 @@
 # Sonus
 
-Sonus is a Ruby audio feature extraction library inspired by Meyda.
+Sonus is a Ruby audio feature extraction library.
 It provides time-domain, spectral, and perceptual features with a pure Ruby implementation and an optional FFTW backend.
 
 ## Highlights
@@ -215,7 +215,7 @@ Current public features:
 
 ## Configuration
 
-Default values follow Meyda-style settings:
+Default values:
 
 - `buffer_size = 512`
 - `sample_rate = 44_100`
@@ -234,7 +234,7 @@ Supported windowing functions:
 - `:blackman`
 - `:sine`
 
-Meyda-style aliases are also supported:
+The following aliases are also supported:
 
 - `mel_bands:` for `number_of_mel_filters:`
 - `chroma_bands:` for `number_of_chroma_bands:`
