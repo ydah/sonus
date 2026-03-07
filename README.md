@@ -1,15 +1,18 @@
 # Sonus
 
-Sonus is a Ruby audio feature extraction library.
-It provides time-domain, spectral, and perceptual features with a pure Ruby implementation and an optional FFTW backend.
+Sonus is a Ruby audio feature extraction library for in-memory signals and WAV files.
+It exposes a small public API around feature extraction, frame-based analysis, and WAV decoding.
+
+Sonus always works with the built-in Ruby FFT backend, and automatically uses FFTW through `fftw3-ruby` when the system FFTW library is available.
 
 ## Highlights
 
 - Ruby `>= 3.1`
-- In-memory single-frame extraction with `Sonus.extract`
-- Frame-based WAV analysis with `Sonus::Analyzer`
-- WAV decoding with `Sonus::WAV::Reader`
-- Pure Ruby FFT by default, optional FFTW acceleration when available
+- Single-frame extraction with `Sonus.extract`
+- Cached extraction with `Sonus.extract_with_cache`
+- Frame-by-frame WAV analysis with `Sonus::Analyzer`
+- WAV decoding and inspection with `Sonus::WAV::Reader`
+- Pure Ruby FFT fallback with optional FFTW acceleration
 
 ## Installation
 
@@ -27,8 +30,8 @@ gem "sonus"
 
 ### Optional FFTW acceleration
 
-Sonus auto-detects FFTW when the native FFTW shared library is available.
-The `fftw3-ruby` gem is installed as a Sonus dependency, and Sonus falls back to the pure Ruby backend when FFTW is not present on the system.
+`fftw3-ruby` is installed as a Sonus dependency.
+To enable the FFTW backend, install the native FFTW shared library on your system:
 
 ```bash
 # macOS
@@ -47,9 +50,12 @@ Sonus::DSP::FFT.backend
 # => :ruby or :fftw
 
 Sonus::DSP::FFT.backend = :ruby
+Sonus::DSP::FFT.backend = :fftw
 ```
 
-## Usage
+Setting `:fftw` raises `Sonus::FFTBackendError` when FFTW is unavailable.
+
+## Quick Start
 
 Runnable scripts are available in `examples/`:
 
@@ -58,20 +64,23 @@ Runnable scripts are available in `examples/`:
 - `examples/analyze_wav.rb`
 - `examples/read_wav.rb`
 
-### `Sonus.extract`
-
-Use `Sonus.extract` for a single analysis frame.
+### Single-frame extraction
 
 ```ruby
 require "sonus"
 
-signal = Array.new(512) { |i| Math.sin((2.0 * Math::PI * 440.0 * i) / 44_100.0) }
+sample_rate = 44_100
+buffer_size = 512
+
+signal = Array.new(buffer_size) do |index|
+  Math.sin((2.0 * Math::PI * 440.0 * index) / sample_rate)
+end
 
 features = Sonus.extract(
   signal,
   %i[rms spectral_centroid mfcc],
-  buffer_size: 512,
-  sample_rate: 44_100
+  buffer_size: buffer_size,
+  sample_rate: sample_rate
 )
 
 puts features[:rms]
@@ -79,37 +88,11 @@ puts features[:spectral_centroid]
 puts features[:mfcc].length
 ```
 
-Important behavior:
-
-- `signal` must be an `Array` or respond to `#to_a`
-- signal values must be finite numeric values
-- shorter frames are zero-padded to `buffer_size`
-- longer input is truncated to the first `buffer_size` samples
-- one feature or multiple features can be requested
-- feature dependencies are resolved automatically
-
-For features that depend on a previous frame, such as `:spectral_flux`, you can pass either `previous_signal` or `prev_amplitude_spectrum`:
+### Frame-based WAV analysis
 
 ```ruby
-previous = Array.new(512, 0.0)
-current = Array.new(512) { |i| Math.sin((2.0 * Math::PI * 440.0 * i) / 44_100.0) }
+require "sonus"
 
-flux = Sonus.extract(
-  current,
-  :spectral_flux,
-  buffer_size: 512,
-  sample_rate: 44_100,
-  previous_signal: previous
-)
-
-puts flux[:spectral_flux]
-```
-
-### `Sonus::Analyzer`
-
-Use `Sonus::Analyzer` to analyze a WAV file frame by frame.
-
-```ruby
 analyzer = Sonus::Analyzer.new(
   buffer_size: 1024,
   hop_size: 512,
@@ -117,31 +100,19 @@ analyzer = Sonus::Analyzer.new(
   features: %i[rms spectral_flux mfcc]
 )
 
-analyzer.each_frame("audio.wav") do |frame_features|
-  puts frame_features[:rms]
+results = analyzer.analyze_file("audio.wav")
+puts results.first[:rms]
+
+analyzer.each_frame("audio.wav").first(3).each do |frame|
+  puts frame[:spectral_flux]
 end
 ```
 
-You can also collect the full result set at once:
+### WAV reading
 
 ```ruby
-results = analyzer.analyze_file("audio.wav")
-puts results.length
-```
+require "sonus"
 
-Important behavior:
-
-- `sample_rate` must match the WAV file sample rate
-- `hop_size` defaults to `buffer_size`
-- overlapping analysis is supported by setting `hop_size < buffer_size`
-- the last frame is zero-padded when needed
-- `analyze(signal)` is available for single in-memory buffers
-
-### `Sonus::WAV::Reader`
-
-Use `Sonus::WAV::Reader` to inspect or decode WAV data.
-
-```ruby
 reader = Sonus::WAV::Reader.new("audio.wav")
 
 puts reader.sample_rate
@@ -153,14 +124,75 @@ samples = reader.frames
 reader.close
 ```
 
-It also accepts IO objects:
+## Public API
+
+### `Sonus.extract`
+
+Use `Sonus.extract(signal, features, **options)` for one analysis frame.
+It returns a hash containing only the requested public features.
+
+Important behavior:
+
+- `signal` must be an `Array` or respond to `#to_a`
+- signal values must be finite numeric values
+- shorter input is zero-padded to `buffer_size`
+- longer input is truncated to the first `buffer_size` samples
+- feature dependencies are resolved automatically
+- `features` can be a symbol, string, or array of them
+
+For previous-frame features such as `:spectral_flux`, pass either `previous_signal` or `prev_amplitude_spectrum`:
 
 ```ruby
-File.open("audio.wav", "rb") do |io|
-  reader = Sonus::WAV::Reader.new(io)
-  puts reader.sample_rate
-end
+previous = Array.new(512, 0.0)
+current = Array.new(512) { |i| Math.sin((2.0 * Math::PI * 440.0 * i) / 44_100.0) }
+
+result = Sonus.extract(
+  current,
+  :spectral_flux,
+  buffer_size: 512,
+  sample_rate: 44_100,
+  previous_signal: previous
+)
+
+puts result[:spectral_flux]
 ```
+
+### `Sonus.extract_with_cache`
+
+Use `Sonus.extract_with_cache` when you need both the requested result and intermediate feature values.
+It returns `[result, cache]`, where `result` includes only requested public features and `cache` includes dependency outputs as well.
+
+This is the API used internally by `Sonus::Analyzer`.
+
+### `Sonus::Analyzer`
+
+Use `Sonus::Analyzer` for repeated frame analysis with stable configuration.
+
+```ruby
+analyzer = Sonus::Analyzer.new(
+  buffer_size: 1024,
+  hop_size: 512,
+  sample_rate: 44_100,
+  features: %i[rms spectral_centroid]
+)
+
+analyzer.analyze(Array.new(1024, 1.0))
+analyzer.analyze_file("audio.wav")
+analyzer.each_frame("audio.wav")
+```
+
+Important behavior:
+
+- `features:` defaults to `[:rms]`
+- `hop_size` defaults to `buffer_size`
+- overlapping analysis is supported with `hop_size < buffer_size`
+- `each_frame(path)` returns an enumerator when no block is given
+- `sample_rate` must match the WAV file sample rate for `analyze_file` and `each_frame`
+- previous-frame state is reset at the start of each `each_frame` run
+
+### `Sonus::WAV::Reader`
+
+`Sonus::WAV::Reader` accepts a filesystem path or an IO object that responds to `#read` and `#seek`.
 
 Supported WAV input:
 
@@ -168,19 +200,20 @@ Supported WAV input:
 - IEEE float: 32-bit, 64-bit
 - mono and multi-channel files
 
-Current channel handling:
+Important behavior:
 
 - `frames` returns normalized floats
 - for multi-channel files, Sonus decodes the first channel of each frame
-- `each_buffer(size)` yields zero-padded buffers
+- `each_buffer(size)` returns an enumerator when no block is given
+- `each_buffer(size)` zero-pads the final buffer
 
-## Available Features
+## Features
 
-You can inspect the current public feature set at runtime:
+Inspect the public feature set at runtime:
 
 ```ruby
 Sonus.available_features
-# alias: Sonus.list_available_feature_extractors
+Sonus.list_available_feature_extractors
 ```
 
 Current public features:
@@ -237,7 +270,7 @@ Supported windowing functions:
 - `:blackman`
 - `:sine`
 
-The following aliases are also supported:
+Supported aliases:
 
 - `mel_bands:` for `number_of_mel_filters:`
 - `chroma_bands:` for `number_of_chroma_bands:`
@@ -259,16 +292,14 @@ Install dependencies:
 bundle install
 ```
 
-Run the test suite:
+Run tests:
 
 ```bash
 bundle exec rspec
 bundle exec rake
 ```
 
-`bundle exec rake` runs the default spec task.
-
-Run benchmarks:
+Run the benchmark:
 
 ```bash
 bundle exec ruby benchmark/extract_all_features.rb
