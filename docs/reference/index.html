@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | sonus</title>
+  <meta name="description" content="Ruby audio feature extraction library with WAV analysis and optional FFTW acceleration.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">sonus</a>
+    <a href="https://github.com/ydah/sonus">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick Start</a>
+<a class="sub" href="#quick-start-1">Single-frame extraction</a>
+<a class="sub" href="#quick-start-2">Frame-based WAV analysis</a>
+<a class="sub" href="#quick-start-3">WAV reading</a>
+<a href="#public-api">Public API</a>
+<a class="sub" href="#public-api-1">Sonus.extract</a>
+<a class="sub" href="#public-api-2">Sonus.extract_with_cache</a>
+<a class="sub" href="#public-api-3">Sonus::Analyzer</a>
+<a class="sub" href="#public-api-4">Sonus::WAV::Reader</a>
+<a href="#configuration">Configuration</a>
+<a href="#errors">Errors</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/sonus#readme">sonus README on main</a>. Check the <a href="https://rubygems.org/gems/sonus">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick Start</h2>
+<p>Runnable scripts are available in <code>examples/</code>:</p>
+<ul>
+<li><code>examples/extract_basic.rb</code></li>
+<li><code>examples/extract_spectral_flux.rb</code></li>
+<li><code>examples/analyze_wav.rb</code></li>
+<li><code>examples/read_wav.rb</code></li>
+</ul>
+<h3 id="quick-start-1">Single-frame extraction</h3>
+<pre><code class="language-ruby">require &quot;sonus&quot;
+
+sample_rate = 44_100
+buffer_size = 512
+
+signal = Array.new(buffer_size) do |index|
+  Math.sin((2.0 * Math::PI * 440.0 * index) / sample_rate)
+end
+
+features = Sonus.extract(
+  signal,
+  %i[rms spectral_centroid mfcc],
+  buffer_size: buffer_size,
+  sample_rate: sample_rate
+)
+
+puts features[:rms]
+puts features[:spectral_centroid]
+puts features[:mfcc].length
+</code></pre>
+<h3 id="quick-start-2">Frame-based WAV analysis</h3>
+<pre><code class="language-ruby">require &quot;sonus&quot;
+
+analyzer = Sonus::Analyzer.new(
+  buffer_size: 1024,
+  hop_size: 512,
+  sample_rate: 44_100,
+  features: %i[rms spectral_flux mfcc]
+)
+
+results = analyzer.analyze_file(&quot;audio.wav&quot;)
+puts results.first[:rms]
+
+analyzer.each_frame(&quot;audio.wav&quot;).first(3).each do |frame|
+  puts frame[:spectral_flux]
+end
+</code></pre>
+<h3 id="quick-start-3">WAV reading</h3>
+<pre><code class="language-ruby">require &quot;sonus&quot;
+
+reader = Sonus::WAV::Reader.new(&quot;audio.wav&quot;)
+
+puts reader.sample_rate
+puts reader.channels
+puts reader.bit_depth
+puts reader.duration
+
+samples = reader.frames
+reader.close
+</code></pre>
+<h2 id="public-api">Public API</h2>
+<h3 id="public-api-1"><code>Sonus.extract</code></h3>
+<p>Use <code>Sonus.extract(signal, features, **options)</code> for one analysis frame.
+It returns a hash containing only the requested public features.</p>
+<p>Important behavior:</p>
+<ul>
+<li><code>signal</code> must be an <code>Array</code> or respond to <code>#to_a</code></li>
+<li>signal values must be finite numeric values</li>
+<li>shorter input is zero-padded to <code>buffer_size</code></li>
+<li>longer input is truncated to the first <code>buffer_size</code> samples</li>
+<li>feature dependencies are resolved automatically</li>
+<li><code>features</code> can be a symbol, string, or array of them</li>
+</ul>
+<p>For previous-frame features such as <code>:spectral_flux</code>, pass either <code>previous_signal</code> or <code>prev_amplitude_spectrum</code>:</p>
+<pre><code class="language-ruby">previous = Array.new(512, 0.0)
+current = Array.new(512) { |i| Math.sin((2.0 * Math::PI * 440.0 * i) / 44_100.0) }
+
+result = Sonus.extract(
+  current,
+  :spectral_flux,
+  buffer_size: 512,
+  sample_rate: 44_100,
+  previous_signal: previous
+)
+
+puts result[:spectral_flux]
+</code></pre>
+<h3 id="public-api-2"><code>Sonus.extract_with_cache</code></h3>
+<p>Use <code>Sonus.extract_with_cache</code> when you need both the requested result and intermediate feature values.
+It returns <code>[result, cache]</code>, where <code>result</code> includes only requested public features and <code>cache</code> includes dependency outputs as well.</p>
+<p>This is the API used internally by <code>Sonus::Analyzer</code>.</p>
+<h3 id="public-api-3"><code>Sonus::Analyzer</code></h3>
+<p>Use <code>Sonus::Analyzer</code> for repeated frame analysis with stable configuration.</p>
+<pre><code class="language-ruby">analyzer = Sonus::Analyzer.new(
+  buffer_size: 1024,
+  hop_size: 512,
+  sample_rate: 44_100,
+  features: %i[rms spectral_centroid]
+)
+
+analyzer.analyze(Array.new(1024, 1.0))
+analyzer.analyze_file(&quot;audio.wav&quot;)
+analyzer.each_frame(&quot;audio.wav&quot;)
+</code></pre>
+<p>Important behavior:</p>
+<ul>
+<li><code>features:</code> defaults to <code>[:rms]</code></li>
+<li><code>hop_size</code> defaults to <code>buffer_size</code></li>
+<li>overlapping analysis is supported with <code>hop_size &lt; buffer_size</code></li>
+<li><code>each_frame(path)</code> returns an enumerator when no block is given</li>
+<li><code>sample_rate</code> must match the WAV file sample rate for <code>analyze_file</code> and <code>each_frame</code></li>
+<li>previous-frame state is reset at the start of each <code>each_frame</code> run</li>
+</ul>
+<h3 id="public-api-4"><code>Sonus::WAV::Reader</code></h3>
+<p><code>Sonus::WAV::Reader</code> accepts a filesystem path or an IO object that responds to <code>#read</code> and <code>#seek</code>.</p>
+<p>Supported WAV input:</p>
+<ul>
+<li>PCM: 8-bit, 16-bit, 24-bit, 32-bit</li>
+<li>IEEE float: 32-bit, 64-bit</li>
+<li>mono and multi-channel files</li>
+</ul>
+<p>Important behavior:</p>
+<ul>
+<li><code>frames</code> returns normalized floats</li>
+<li>for multi-channel files, Sonus decodes the first channel of each frame</li>
+<li><code>each_buffer(size)</code> returns an enumerator when no block is given</li>
+<li><code>each_buffer(size)</code> zero-pads the final buffer</li>
+</ul>
+<h2 id="configuration">Configuration</h2>
+<p>Default values:</p>
+<ul>
+<li><code>buffer_size = 512</code></li>
+<li><code>sample_rate = 44_100</code></li>
+<li><code>windowing_function = :hanning</code></li>
+<li><code>number_of_mfcc_coefficients = 13</code></li>
+<li><code>number_of_mel_filters = 26</code></li>
+<li><code>number_of_chroma_bands = 12</code></li>
+<li><code>number_of_bark_bands = 24</code></li>
+</ul>
+<p>Supported windowing functions:</p>
+<ul>
+<li><code>:rect</code></li>
+<li><code>:hann</code></li>
+<li><code>:hanning</code></li>
+<li><code>:hamming</code></li>
+<li><code>:blackman</code></li>
+<li><code>:sine</code></li>
+</ul>
+<p>Supported aliases:</p>
+<ul>
+<li><code>mel_bands:</code> for <code>number_of_mel_filters:</code></li>
+<li><code>chroma_bands:</code> for <code>number_of_chroma_bands:</code></li>
+</ul>
+<h2 id="errors">Errors</h2>
+<p>Sonus raises domain-specific errors for common failure cases:</p>
+<ul>
+<li><code>Sonus::InvalidSignalError</code></li>
+<li><code>Sonus::InvalidFeatureError</code></li>
+<li><code>Sonus::WAVFormatError</code></li>
+<li><code>Sonus::FFTBackendError</code></li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/sonus">RubyGems</a>
+  <a href="https://github.com/ydah/sonus#readme">README</a>
+  <a href="https://github.com/ydah/sonus/issues">Issues</a>
+</footer>
+</body>
+</html>
