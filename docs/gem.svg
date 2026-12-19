@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <title>sonus</title>
-  <path fill="#a62190" d="M22 4h36l19 23-6 33-31 18L9 60 3 27Z"/>
-  <path fill="#d03bd8" d="M3 27 22 4h36l19 23-37-12Z"/>
-  <path fill="#7b1859" d="M9 60 3 27l15 28 22 23Z"/>
-  <path fill="#d129c8" d="m71 60 6-33-15 28-22 23Z"/>
-  <path d="M21 36v8 M29 29v22 M37 21v38 M45 33v14 M53 27v26 M61 38v4" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" stroke-linecap="round" stroke-linejoin="round">
+  <title>sonus — A tuning fork emitting sound</title>
+  <path stroke="#4C57AC" stroke-width="10" fill="none" d="M31 12V46A19 19 0 0 0 69 46V12M50 65V91"/>
+  <path stroke="#1DAFBB" stroke-width="5" fill="none" d="M18 19Q10 30 18 43M82 19Q90 30 82 43"/>
+  <ellipse fill="#EA7878" cx="50" cy="90" rx="6" ry="6"/>
 </svg>
